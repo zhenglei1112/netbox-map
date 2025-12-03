@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中国高速公路地图</title>
+    <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+    <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+        }
+
+        #map {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 100%;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="map"></div>
+    <script>
+        const apiKey = 'e0109253-b502-41de-9dd2-8a80bb3b1a09';
+        const map = new maplibregl.Map({
+            container: 'map',
+            style: `https://tiles.stadiamaps.com/styles/alidade_satellite.json?api_key=${apiKey}`,
+            center: [105, 35],
+            zoom: 3
+        });
+
+        // 设置地图语言为中文
+        function setMapLanguageToChinese() {
+            const layers = map.getStyle().layers;
+            layers.forEach(layer => {
+                if (layer.layout && layer.layout['text-field']) {
+                    map.setLayoutProperty(layer.id, 'text-field', ['coalesce', ['get', 'name:zh'], ['get', 'name']]);
+                }
+            });
+        }
+
+        // 高亮显示高速公路
+        function highlightHighways() {
+            const layers = map.getStyle().layers;
+            layers.forEach(layer => {
+                if (layer.id.includes('motorway')) {
+                    if (layer.type === 'line') {
+                        map.setPaintProperty(layer.id, 'line-color', '#FF4500');
+                        map.setPaintProperty(layer.id, 'line-width', [
+                            'interpolate', ['linear'], ['zoom'],
+                            5, 1,
+                            10, 4,
+                            15, 8
+                        ]);
+                    }
+                }
+            });
+        }
+
+        // 设置高速公路标签样式并确保可见
+        function styleHighwayLabels() {
+            const layers = map.getStyle().layers;
+            layers.forEach(layer => {
+                // 卫星底图的高速公路标签图层名为 highway_name_major 和 highway_name_other
+                if (layer.type === 'symbol' &&
+                    (layer.id === 'highway_name_major' || layer.id === 'highway_name_other' || layer.id.includes('motorway'))) {
+                    console.log(`设置高速公路标签: ${layer.id}`);
+
+                    // 确保标签可见
+                    map.setLayoutProperty(layer.id, 'visibility', 'visible');
+
+                    // 设置文字颜色和描边 - 白色文字在卫星图上更明显
+                    map.setPaintProperty(layer.id, 'text-color', '#FFFFFF');
+                    map.setPaintProperty(layer.id, 'text-halo-color', '#000000');
+                    map.setPaintProperty(layer.id, 'text-halo-width', 3);
+
+                    // 设置文字大小
+                    map.setLayoutProperty(layer.id, 'text-size', [
+                        'interpolate', ['linear'], ['zoom'],
+                        5, 12,
+                        10, 16,
+                        15, 20
+                    ]);
+
+                    // 从缩放级别5开始显示
+                    map.setLayerZoomRange(layer.id, 5, layer.maxzoom || 24);
+                }
+            });
+        }
+
+        // 隐藏所有非高速公路的道路
+        function hideNonHighwayRoads() {
+            const layers = map.getStyle().layers;
+            layers.forEach(layer => {
+                if (layer.id.includes('road') || layer.id.includes('street') ||
+                    layer.id.includes('path') || layer.id.includes('track') ||
+                    layer.id.includes('primary') || layer.id.includes('secondary') ||
+                    layer.id.includes('tertiary') || layer.id.includes('trunk') ||
+                    layer.id.includes('minor') || layer.id.includes('service')) {
+                    if (!layer.id.includes('motorway')) {
+                        map.setLayoutProperty(layer.id, 'visibility', 'none');
+                    }
+                }
+            });
+        }
+
+        // 过滤城市标签 - 只显示主要城市
+        function filterCityLabels() {
+            const layers = map.getStyle().layers;
+            layers.forEach(layer => {
+                if (layer.type === 'symbol' &&
+                    (layer.id.includes('place') || layer.id.includes('settlement') ||
+                        layer.id.includes('label'))) {
+                    if (layer.id.includes('village') || layer.id.includes('town') ||
+                        layer.id.includes('hamlet') || layer.id.includes('suburb') ||
+                        layer.id.includes('neighbourhood') || layer.id.includes('neighborhood') ||
+                        layer.id.includes('quarter') || layer.id.includes('locality') ||
+                        layer.id.includes('isolated_dwelling')) {
+                        map.setLayoutProperty(layer.id, 'visibility', 'none');
+                    }
+                }
+            });
+        }
+
+        // 隐藏非高速公路的道路标签 - 只显示 class 为 motorway 的标签
+        function hideNonHighwayRoadLabels() {
+            const layers = map.getStyle().layers;
+            layers.forEach(layer => {
+                if (layer.type === 'symbol') {
+                    // 对于 highway_name_major 和 highway_name_other,使用过滤器只显示 motorway
+                    if (layer.id === 'highway_name_major' || layer.id === 'highway_name_other') {
+                        console.log(`为 ${layer.id} 设置过滤器,只显示 motorway`);
+                        // 只显示 class 为 motorway 的道路标签
+                        map.setFilter(layer.id, ['==', ['get', 'class'], 'motorway']);
+                        return;
+                    }
+
+                    // 隐藏其他道路标签图层
+                    const isRoadLabel = layer.id.includes('road') || layer.id.includes('street') ||
+                        layer.id.includes('path') || layer.id.includes('track') ||
+                        layer.id.includes('primary') || layer.id.includes('secondary') ||
+                        layer.id.includes('tertiary') || layer.id.includes('trunk') ||
+                        layer.id.includes('minor') || layer.id.includes('service') ||
+                        layer.id.includes('highway');
+
+                    if (isRoadLabel && !layer.id.includes('motorway')) {
+                        map.setLayoutProperty(layer.id, 'visibility', 'none');
+                    }
+                }
+            });
+        }
+
+        // 应用所有自定义样式设置
+        function applyCustomStyles() {
+            console.log('开始应用自定义样式...');
+            setMapLanguageToChinese();
+            highlightHighways();
+            styleHighwayLabels();
+            hideNonHighwayRoads();
+            filterCityLabels();
+            hideNonHighwayRoadLabels();
+            console.log('自定义样式应用完成');
+        }
+
+        // 初始加载时应用样式
+        map.on('load', () => {
+            console.log('地图加载完成');
+            applyCustomStyles();
+        });
+
+        // 添加点击事件监听器用于调试
+        map.on('click', (e) => {
+            const features = map.queryRenderedFeatures(e.point);
+            console.log('========== 点击位置信息 ==========');
+            console.log('点击的要素数量:', features.length);
+
+            if (features.length > 0) {
+                // 显示所有标签图层
+                const labelFeatures = features.filter(f => f.layer.type === 'symbol');
+                console.log(`\n找到 ${labelFeatures.length} 个标签要素:`);
+
+                features.slice(0, 10).forEach((feature, index) => {
+                    console.log(`\n要素 ${index + 1}:`);
+                    console.log('  图层 ID:', feature.layer.id);
+                    console.log('  图层类型:', feature.layer.type);
+                    console.log('  可见性:', feature.layer.layout?.visibility || 'visible');
+                    console.log('  属性:', feature.properties);
+                    if (feature.properties.class) {
+                        console.log('  >>> 类别 (class):', feature.properties.class);
+                    }
+                    if (feature.properties.ref) {
+                        console.log('  >>> 编号 (ref):', feature.properties.ref);
+                    }
+                    if (feature.properties.name) {
+                        console.log('  >>> 名称 (name):', feature.properties.name);
+                    }
+                    if (feature.properties['name:zh']) {
+                        console.log('  >>> 中文名称 (name:zh):', feature.properties['name:zh']);
+                    }
+                });
+            }
+            console.log('==================================');
+        });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,121 @@
+{
+  "version": 8,
+  "name": "Stadia Maps 基础干净样式（2025 可直接使用）",
+  "center": [104.06, 30.67],
+  "zoom": 11,
+  "sources": {
+    "stadia-vector": {
+      "type": "vector",
+      "tiles": [
+        "https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}.pbf?api_key='e0109253-b502-41de-9dd2-8a80bb3b1a09'"
+      ],
+      "tileSize": 512,
+      "minzoom": 0,
+      "maxzoom": 22
+    },
+    "stadia-satellite": {
+      "type": "raster",
+      "tiles": [
+        "https://tiles.stadiamaps.com/tiles/alidade_satellite/{z}/{x}/{y}{r}.jpg?api_key='e0109253-b502-41de-9dd2-8a80bb3b1a09'"
+      ],
+      "tileSize": 256,
+      "maxzoom": 20
+    },
+    "contours": {
+      "type": "vector",
+      "tiles": [
+        "https://tiles.stadiamaps.com/contours/{z}/{x}/{y}.pbf?api_key='e0109253-b502-41de-9dd2-8a80bb3b1a09'"
+      ],
+      "minzoom": 9,
+      "maxzoom": 15
+    }
+  },
+  "sprite": "https://tiles.stadiamaps.com/styles/alidade_smooth/sprite",
+  "glyphs": "https://tiles.stadiamaps.com/glyphs/{fontstack}/{range}.pbf",
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": {
+        "background-color": "#f8f4f0"
+      }
+    },
+    {
+      "id": "satellite",
+      "type": "raster",
+      "source": "stadia-satellite",
+      "layout": {
+        "visibility": "none"
+      }
+    },
+    {
+      "id": "water",
+      "type": "fill",
+      "source": "stadia-vector",
+      "source-layer": "water",
+      "paint": {
+        "fill-color": "#a0cfdf"
+      }
+    },
+    {
+      "id": "landuse",
+      "type": "fill",
+      "source": "stadia-vector",
+      "source-layer": "landuse",
+      "paint": {
+        "fill-color": "#e0e0d8"
+      }
+    },
+    {
+      "id": "roads",
+      "type": "line",
+      "source": "stadia-vector",
+      "source-layer": "transportation",
+      "filter": ["==", ["get", "class"], "motorway"],
+      "paint": {
+        "line-color": "#ffffff",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 5, 1, 18, 18]
+      }
+    },
+    {
+      "id": "roads-secondary",
+      "type": "line",
+      "source": "stadia-vector",
+      "source-layer": "transportation",
+      "filter": ["!=", ["get", "class"], "motorway"],
+      "paint": {
+        "line-color": "#cfcfcf",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.5, 18, 12]
+      }
+    },
+    {
+      "id": "place-labels",
+      "type": "symbol",
+      "source": "stadia-vector",
+      "source-layer": "place",
+      "layout": {
+        "text-field": ["get", "name:zh-Hans"],
+        "text-font": ["Noto Sans Regular"],
+        "text-size": 12
+      },
+      "paint": {
+        "text-color": "#666",
+        "text-halo-color": "#ffffff",
+        "text-halo-width": 2
+      }
+    },
+    {
+      "id": "contours",
+      "type": "line",
+      "source": "contours",
+      "source-layer": "contour",
+      "layout": {
+        "visibility": "none"
+      },
+      "paint": {
+        "line-color": "#a06844",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.5, 15, 1.5]
+      }
+    }
+  ]
+}

@@ -1,0 +1,152 @@
+{% load static %}
+
+<!-- Ensure we don't load libraries multiple times if possible, or rely on browser cache -->
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+
+<div class="card">
+    <h5 class="card-header">Location Map</h5>
+    <div class="card-body" style="padding: 0;">
+        <div id="{{ map_id }}" style="width: 100%; height: {{ height }};"></div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        const apiKey = '{{ stadia_api_key }}';
+        const mapId = '{{ map_id }}';
+
+        // Check if container exists
+        if (!document.getElementById(mapId)) return;
+
+        const map = new maplibregl.Map({
+            container: mapId,
+            style: `https://tiles.stadiamaps.com/styles/alidade_satellite.json?api_key=${apiKey}`,
+            center: [{{ object.longitude }}, {{ object.latitude }}],
+    zoom: { { zoom } }
+    });
+
+    // Add marker for the site
+    new maplibregl.Marker({ color: '#FF0000' })
+        .setLngLat([{{ object.longitude }}, {{ object.latitude }}])
+        .setPopup(new maplibregl.Popup().setHTML("<b>{{ object.name }}</b>"))
+        .addTo(map);
+
+    // --- Custom Styling Functions (Adapted from demo.html) ---
+
+    function setMapLanguageToChinese(map) {
+        const layers = map.getStyle().layers;
+        layers.forEach(layer => {
+            if (layer.layout && layer.layout['text-field']) {
+                map.setLayoutProperty(layer.id, 'text-field', ['coalesce', ['get', 'name:zh'], ['get', 'name']]);
+            }
+        });
+    }
+
+    function highlightHighways(map) {
+        const layers = map.getStyle().layers;
+        layers.forEach(layer => {
+            if (layer.id.includes('motorway')) {
+                if (layer.type === 'line') {
+                    map.setPaintProperty(layer.id, 'line-color', '#FF4500');
+                    map.setPaintProperty(layer.id, 'line-width', [
+                        'interpolate', ['linear'], ['zoom'],
+                        5, 1,
+                        10, 4,
+                        15, 8
+                    ]);
+                }
+            }
+        });
+    }
+
+    function styleHighwayLabels(map) {
+        const layers = map.getStyle().layers;
+        layers.forEach(layer => {
+            if (layer.type === 'symbol' &&
+                (layer.id === 'highway_name_major' || layer.id === 'highway_name_other' || layer.id.includes('motorway'))) {
+
+                map.setLayoutProperty(layer.id, 'visibility', 'visible');
+                map.setPaintProperty(layer.id, 'text-color', '#FFFFFF');
+                map.setPaintProperty(layer.id, 'text-halo-color', '#000000');
+                map.setPaintProperty(layer.id, 'text-halo-width', 3);
+                map.setLayoutProperty(layer.id, 'text-size', [
+                    'interpolate', ['linear'], ['zoom'],
+                    5, 12,
+                    10, 16,
+                    15, 20
+                ]);
+                map.setLayerZoomRange(layer.id, 5, layer.maxzoom || 24);
+            }
+        });
+    }
+
+    function hideNonHighwayRoads(map) {
+        const layers = map.getStyle().layers;
+        layers.forEach(layer => {
+            if (layer.id.includes('road') || layer.id.includes('street') ||
+                layer.id.includes('path') || layer.id.includes('track') ||
+                layer.id.includes('primary') || layer.id.includes('secondary') ||
+                layer.id.includes('tertiary') || layer.id.includes('trunk') ||
+                layer.id.includes('minor') || layer.id.includes('service')) {
+                if (!layer.id.includes('motorway')) {
+                    map.setLayoutProperty(layer.id, 'visibility', 'none');
+                }
+            }
+        });
+    }
+
+    function filterCityLabels(map) {
+        const layers = map.getStyle().layers;
+        layers.forEach(layer => {
+            if (layer.type === 'symbol' &&
+                (layer.id.includes('place') || layer.id.includes('settlement') ||
+                    layer.id.includes('label'))) {
+                if (layer.id.includes('village') || layer.id.includes('town') ||
+                    layer.id.includes('hamlet') || layer.id.includes('suburb') ||
+                    layer.id.includes('neighbourhood') || layer.id.includes('neighborhood') ||
+                    layer.id.includes('quarter') || layer.id.includes('locality') ||
+                    layer.id.includes('isolated_dwelling')) {
+                    map.setLayoutProperty(layer.id, 'visibility', 'none');
+                }
+            }
+        });
+    }
+
+    function hideNonHighwayRoadLabels(map) {
+        const layers = map.getStyle().layers;
+        layers.forEach(layer => {
+            if (layer.type === 'symbol') {
+                if (layer.id === 'highway_name_major' || layer.id === 'highway_name_other') {
+                    map.setFilter(layer.id, ['==', ['get', 'class'], 'motorway']);
+                    return;
+                }
+
+                const isRoadLabel = layer.id.includes('road') || layer.id.includes('street') ||
+                    layer.id.includes('path') || layer.id.includes('track') ||
+                    layer.id.includes('primary') || layer.id.includes('secondary') ||
+                    layer.id.includes('tertiary') || layer.id.includes('trunk') ||
+                    layer.id.includes('minor') || layer.id.includes('service') ||
+                    layer.id.includes('highway');
+
+                if (isRoadLabel && !layer.id.includes('motorway')) {
+                    map.setLayoutProperty(layer.id, 'visibility', 'none');
+                }
+            }
+        });
+    }
+
+    map.on('load', () => {
+        setMapLanguageToChinese(map);
+        highlightHighways(map);
+        styleHighwayLabels(map);
+        hideNonHighwayRoads(map);
+        filterCityLabels(map);
+        hideNonHighwayRoadLabels(map);
+
+        // Resize map to fit container properly after load
+        map.resize();
+    });
+
+}) ();
+</script>
